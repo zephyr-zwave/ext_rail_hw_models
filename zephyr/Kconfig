@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config RAIL_HW_MODELS
+	bool
+	depends on ARCH_POSIX
+	help
+	  RAIL radio models for BabbleSim. A simulated board with such a radio selects it.

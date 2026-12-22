@@ -1,0 +1,5 @@
+build:
+  cmake: .
+  kconfig: zephyr/Kconfig
+  depends:
+    - hal_silabs
