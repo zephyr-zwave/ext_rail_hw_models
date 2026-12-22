@@ -64,7 +64,7 @@ the same interfaces. `common/phy_sync_ctrl.c` needs the header `RHW_HWLowL.h` in
 
 Modelled: `sl_rail_init`, `get_time`, `config_events`, `set_rx_transitions`, `set_tx_transitions`,
 `get_radio_state`, `idle`, `enable_rx_channel_hopping`, `start_rx`, `get_rx_packet_info`,
-`get_rx_packet_details`, `copy_rx_packet`, `write_tx_fifo`, `set_tx_power_dbm`,
+`get_rx_packet_details`, `copy_rx_packet`, `write_tx_fifo`, `set_fixed_length`, `set_tx_power_dbm`,
 `set_tx_alt_preamble_length`, `set_next_tx_repeat`, `start_tx`, `start_cca_lbt_tx`; and
 `sl_rail_zwave_init`, `config_region`, `config_rx_channel_hopping`, `set_node_id`, `set_home_id`,
 `receive_beam`, `get_rx_beam_details`. And the tables `sl_rail_zwave_region_*` of ANZ, CN, EU, HK, IL,
@@ -77,11 +77,12 @@ power and transmitting), and `sl_rail_zwave_perform_ir_cal` (refused while hoppi
 Nothing else is there: a driver which needs more does not link.
 
 RAIL has no function for sending a beam (G.9959 clause 8.1.3.10). Write one fragment without FCS to
-the transmit FIFO, set the preamble with `sl_rail_set_tx_alt_preamble_length()` and the number of
+the transmit FIFO, set its length with `sl_rail_set_fixed_length()` (otherwise RAIL reads it from the
+8th byte and underflows), the preamble with `sl_rail_set_tx_alt_preamble_length()` and the number of
 repetitions with `sl_rail_set_next_tx_repeat()`, and call `sl_rail_start_tx()` with
 `SL_RAIL_TX_OPTION_REMOVE_CRC`, `SL_RAIL_TX_OPTION_RESEND` and `SL_RAIL_TX_OPTION_ALT_PREAMBLE_LEN`:
 see `role_beam_tx()` in [test/app_rail.c](../test/app_rail.c). It is one transmission for the phy.
-This works in these models; it has not been tried on a real EFR32.
+This also works on a real EFR32ZG23, where RAIL leaves some 0.3 ms between the fragments.
 
 ### Limits
 

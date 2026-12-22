@@ -49,6 +49,8 @@
 #define BITS 8
 /** Link quality of a received packet: the best. */
 #define LQI_MAX 255
+/** Bytes of a Z-Wave frame up to its length, which RAIL reads to know how much to send. */
+#define LENGTH_FIELD_END 8
 /** Repeat forever. */
 #define INFINITE_ITERATIONS 0xFFFF
 
@@ -140,6 +142,8 @@ static struct {
   bool tx_sent;
   /** Repetitions of the next transmission. */
   sl_rail_tx_repeat_config_t repeat;
+  /** Length of all frames, or @c SL_RAIL_SET_FIXED_LENGTH_INVALID if they carry it. */
+  uint16_t fixed_length;
   /** Alternative preamble length. */
   uint16_t alt_preamble_bits;
 
@@ -395,6 +399,7 @@ static sl_rail_status_t transmit(uint16_t channel, sl_rail_tx_options_t options,
   const sl_rail_tx_options_t supported = SL_RAIL_TX_OPTION_REMOVE_CRC | SL_RAIL_TX_OPTION_RESEND |
                                          SL_RAIL_TX_OPTION_ALT_PREAMBLE_LEN;
   uint16_t max_size = PSUBG_ZW_MAX_PSDU;
+  uint16_t min_size = LENGTH_FIELD_END;
   rhw_radio_tx_t tx = {.power_dBm = rail.power, .psdu_size = rail.tx_bytes};
   bool resend = (options & SL_RAIL_TX_OPTION_RESEND) != 0;
   bs_time_t now = nsi_hws_get_time();
@@ -412,14 +417,18 @@ static sl_rail_status_t transmit(uint16_t channel, sl_rail_tx_options_t options,
     max_size -= PSUBG_ZW_MAX_FCS;
   }
   REQUIRE(rail.tx_bytes <= max_size, SL_RAIL_STATUS_INVALID_PARAMETER);
-  if (rail.tx_bytes == 0 || (rail.tx_sent && !resend)) {
+  if (rail.fixed_length != SL_RAIL_SET_FIXED_LENGTH_INVALID) {
+    min_size = rail.fixed_length;
+    tx.psdu_size = rail.fixed_length;
+  }
+  if (rail.tx_bytes < min_size || (rail.tx_sent && !resend)) {
     post(SL_RAIL_EVENT_TX_UNDERFLOW, NULL);
     return SL_RAIL_STATUS_NO_ERROR;
   }
 
   memcpy(tx.psdu, rail.config.p_tx_fifo_buffer, rail.tx_bytes);
   if (!(options & SL_RAIL_TX_OPTION_REMOVE_CRC)) {
-    tx.psdu_size = pSubG_zw_add_fcs(tx.channel.rate, tx.psdu, rail.tx_bytes);
+    tx.psdu_size = pSubG_zw_add_fcs(tx.channel.rate, tx.psdu, tx.psdu_size);
   }
   tx.preamble_bits = (options & SL_RAIL_TX_OPTION_ALT_PREAMBLE_LEN)
                        ? rail.alt_preamble_bits
@@ -476,6 +485,7 @@ sl_rail_status_t sl_rail_init(sl_rail_handle_t *p_rail_handle,
   rail.initialized = true;
   rail.config = *p_rail_config;
   rail.tx_bytes = p_rail_config->tx_fifo_init_bytes;
+  rail.fixed_length = SL_RAIL_SET_FIXED_LENGTH_INVALID;
   rail.rx_transitions = (sl_rail_state_transitions_t){SL_RAIL_RF_STATE_IDLE,
                                                       SL_RAIL_RF_STATE_IDLE};
   rail.tx_transitions = rail.rx_transitions;
@@ -647,6 +657,15 @@ uint16_t sl_rail_write_tx_fifo(sl_rail_handle_t rail_handle, const uint8_t *p_da
   memcpy((uint8_t *)rail.config.p_tx_fifo_buffer + rail.tx_bytes, p_data, write_bytes);
   rail.tx_bytes += write_bytes;
   return write_bytes;
+}
+
+uint16_t sl_rail_set_fixed_length(sl_rail_handle_t rail_handle, uint16_t bytes)
+{
+  REQUIRE(rail_handle == RAIL_HANDLE && rail_handle != NULL, SL_RAIL_SET_FIXED_LENGTH_INVALID);
+  /* shortcut: only for transmitting, model it in the receiver when a driver needs it */
+  REQUIRE(rail.state != ST_TX && bytes != 0, rail.fixed_length);
+  rail.fixed_length = bytes;
+  return rail.fixed_length;
 }
 
 sl_rail_status_t sl_rail_set_tx_power_dbm(sl_rail_handle_t rail_handle,

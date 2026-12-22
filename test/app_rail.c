@@ -266,6 +266,11 @@ static void role_beam_tx(void)
 
   cpu_sleep_until(10 * MS);
   sl_rail_write_tx_fifo(handle, beam, sizeof(beam), true);
+  /* Without a fixed length RAIL looks for the length field, which a beam does not have */
+  CHECK(sl_rail_start_tx(handle, EU_R2, SL_RAIL_TX_OPTION_REMOVE_CRC, NULL));
+  cpu_wait(&tx_done, TX_TIMEOUT);
+  tx_done = 0;
+  sl_rail_set_fixed_length(handle, sizeof(beam));
   CHECK(sl_rail_set_tx_alt_preamble_length(handle, BEAM_PREAMBLE_BITS));
   CHECK(sl_rail_set_next_tx_repeat(handle, &repeat));
   CHECK(sl_rail_start_tx(handle, EU_R2,

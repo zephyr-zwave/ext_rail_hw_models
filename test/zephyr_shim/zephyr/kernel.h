@@ -25,6 +25,8 @@ typedef uint64_t k_timeout_t;
 #define K_FOREVER CPU_FOREVER
 /** Milliseconds. */
 #define K_MSEC(ms) ((k_timeout_t)(ms) * 1000)
+/** Microseconds in a millisecond. */
+#define USEC_PER_MSEC 1000U
 
 /** With a single thread there is nothing to do for a mutex. */
 struct k_mutex {

@@ -99,6 +99,7 @@ expect "aborted frame not received" 1 "RX ERROR" abort.1
 expect "frame received afterwards" 1 "RX FRAME" abort.1
 
 simulate beam "" "rail_test beam_tx" "rail_test beam_rx"
+expect "beam without a fixed length refused" 1 "TX ERROR" beam.0
 expect "beam sent with repeated transmissions" 1 "BEAM SENT 51" beam.0
 expect "invalid calls refused" 3 " REFUSED" beam.1
 expect "invalid calls not refused" 0 "NOT REFUSED" beam.1
