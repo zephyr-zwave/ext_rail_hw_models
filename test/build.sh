@@ -12,11 +12,8 @@ set -eu
 cd "$(dirname "$0")/.."
 here=$PWD
 
-# As the rest of BabbleSim: 32 bits, unless the compiler cannot
+# As the rest of BabbleSim: 32 bits
 ARCH=-m32
-if ! echo 'int main(void) {return 0;}' | gcc -m32 -x c -o /dev/null - 2>/dev/null; then
-  ARCH=
-fi
 export BSIM_BASE_PATH=${BSIM_BASE_PATH:-$BSIM_COMPONENTS_PATH}
 make -s ARCH=$ARCH EXTRA_CC_FLAGS=-Werror install
 
