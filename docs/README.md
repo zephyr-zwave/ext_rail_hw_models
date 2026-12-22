@@ -20,6 +20,7 @@ Licence: Apache 2.0, see [LICENSE](LICENSE).
 |---|---|
 | `src/HW_models/irq_ctrl.*` | Interrupt controller, with the API of the nRF models (`hw_irq_ctrl_*`) |
 | `src/HW_models/fake_timer.*` | Wakes the CPU from busy waits, as in the nRF models |
+| `src/HW_models/bstest_ticker.*` | Wakes a test at a fixed period, as in the nRF models |
 | `src/HW_models/tick_timer.*` | `hwtimer_set_tick_one_shot()`, as native_simulator's own, for the system timer |
 | `src/HW_models/RHW_RADIO.*` | Radio: receives, listens before talking, and transmits through the phy |
 | `src/HW_models/RHW_HWLowL.*` | Connection to the phy (`hwll_*`) |

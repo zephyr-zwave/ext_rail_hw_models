@@ -30,4 +30,9 @@
 /** Interrupt controller they wake. */
 #define NHW_FAKE_TIMER_INT_MAP {{0, 0}}
 
+/** Tickers of the tests: one per CPU. */
+#define NHW_BSTICKER_TOTAL_INST 1
+/** Interrupt controller they wake. */
+#define NHW_BSTICKER_TIMER_INT_MAP {{0, 0}}
+
 #endif

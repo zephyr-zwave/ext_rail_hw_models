@@ -18,6 +18,7 @@
  * shortcut: no automatic acknowledgment, no filtering by node or home ID other than of beams, and
  * no Long Range, add them when a driver enables them.
  */
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -322,7 +323,7 @@ static bool beam_received(const pSubG_rx_done_t *done, const uint8_t *data)
                                                              : SL_RAIL_CHANNEL_HOPPING_INVALID_INDEX,
     .node_id = node_id,
     .home_id_hash = hash,
-    .rssi_dbm = pSubG_RSSI_value_to_dBm(done->rssi),
+    .rssi_dbm = lrint(pSubG_RSSI_value_to_dBm(done->rssi)),
     .lr_tx_power = SL_RAIL_ZWAVE_LR_BEAM_TX_POWER_INVALID,
   };
   rail.beam_valid = true;
@@ -351,7 +352,7 @@ void rhw_radio_rx_cb(const pSubG_rx_done_t *done, const uint8_t *data)
     if (size >= 0) {
       memcpy(packet.data, data, size);
       packet.size = size;
-      packet.rssi = pSubG_RSSI_value_to_dBm(done->rssi);
+      packet.rssi = lrint(pSubG_RSSI_value_to_dBm(done->rssi));
       packet.end = done->end_time;
       events |= SL_RAIL_EVENT_RX_PACKET_RECEIVED;
     } else {
