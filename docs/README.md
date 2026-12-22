@@ -47,8 +47,8 @@ The board must, in this order (`test/board/` does all of it):
 2. Before the HW is initialized, call `hwll_connect_to_phy(<device number>, <simulation id>, "SubG")`.
 3. Provide `phy_sync_ctrl_set_last_phy_sync_time(time)`, and in an event of priority 900 at most
    1 s after the last `time` it got, call `hwll_sync_time_with_phy(now)`. Otherwise all other devices
-   wait for this one while its radio is off. It must not be called more often than that rule demands:
-   while the radio is busy with the phy, the model moves that time ahead.
+   wait for this one while its radio is off. Each `time` starts that second anew: the model gives it
+   while the radio is busy, when the phy must not be asked to wait.
 4. When booting the CPU enable `RHW_TIMER_IRQ` and `RHW_RAIL_IRQ`, and set their priorities. The
    handler of the latter must be `sl_rail_model_isr()`, in Zephyr
    `IRQ_CONNECT(RHW_RAIL_IRQ, 1, sl_rail_model_isr, NULL, 0)`.
