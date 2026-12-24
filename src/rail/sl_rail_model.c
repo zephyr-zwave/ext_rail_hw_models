@@ -51,6 +51,11 @@
 #define LQI_MAX 255
 /** Bytes of a Z-Wave frame up to its length, which RAIL reads to know how much to send. */
 #define LENGTH_FIELD_END 8
+/** Shortest silence between repeated transmissions, for the ramps of the PA (measured at R2)... */
+#define MIN_REPEAT_GAP_US 290
+/** ...and at R3. */
+#define MIN_REPEAT_GAP_US_R3 180
+
 /** Repeat forever. */
 #define INFINITE_ITERATIONS 0xFFFF
 
@@ -434,7 +439,8 @@ static sl_rail_status_t transmit(uint16_t channel, sl_rail_tx_options_t options,
                        ? rail.alt_preamble_bits
                        : pSubG_zw_preamble_bytes[tx.channel.rate] * BITS;
   tx.packets = rail.repeat.iterations + 1;
-  tx.gap = rail.repeat.delay_or_hop.delay_us;
+  tx.gap = BS_MAX(rail.repeat.delay_or_hop.delay_us,
+                  tx.channel.rate == PSUBG_ZW_R3 ? MIN_REPEAT_GAP_US_R3 : MIN_REPEAT_GAP_US);
   rail.repeat.iterations = 0;
   if (lbt != NULL) {
     tx.lbt = *lbt;
