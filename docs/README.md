@@ -94,6 +94,7 @@ This also works on a real EFR32ZG23, where RAIL leaves some 0.3 ms between the f
 * A transmission starts at once, or at its scheduled time; an EFR32ZG23 takes some 0.3 ms. As there,
   `timings.rx_to_tx` does not delay it: it is for automatic acknowledgments. Nothing is received while
   waiting for the scheduled time.
+* `start_tx_stream` is there but fails.
 * No automatic acknowledgment, no filtering by node or home ID except of beams, no Long Range, no
   packet holding: the packet is available only in the events callback.
 * `CAL_NEEDED` never occurs, calibrations take no time, and the power amplifier has no limits.

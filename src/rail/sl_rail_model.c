@@ -641,6 +641,24 @@ sl_rail_status_t sl_rail_get_rx_time_frame_end(sl_rail_handle_t rail_handle,
   return SL_RAIL_STATUS_NO_ERROR;
 }
 
+sl_rail_status_t sl_rail_start_tx_stream(sl_rail_handle_t rail_handle, uint16_t channel,
+                                         sl_rail_stream_mode_t mode,
+                                         sl_rail_tx_options_t tx_options)
+{
+  (void)channel;
+  (void)mode;
+  (void)tx_options;
+  REQUIRE_HANDLE(rail_handle);
+  /* shortcut: only there to link, send one when a test needs a jammer */
+  return SL_RAIL_STATUS_INVALID_CALL;
+}
+
+sl_rail_status_t sl_rail_stop_tx_stream(sl_rail_handle_t rail_handle)
+{
+  REQUIRE_HANDLE(rail_handle);
+  return SL_RAIL_STATUS_NO_ERROR;
+}
+
 /* It is inline in some versions of RAIL */
 #undef sl_rail_copy_rx_packet
 sl_rail_status_t sl_rail_copy_rx_packet(sl_rail_handle_t rail_handle, uint8_t *p_dest,
