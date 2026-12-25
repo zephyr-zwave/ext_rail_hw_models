@@ -32,9 +32,6 @@ void cpu_sleep_until(uint64_t time);
 /** @brief The test: the software's main function, whose return value is the exit code. */
 int app_main(void);
 
-/** Called after each interrupt out of interrupt context, if not NULL. */
-extern void (*cpu_deferred_work)(void);
-
 /** @} */
 
 /** @name In the simulator's runner (runner.c) @{ */

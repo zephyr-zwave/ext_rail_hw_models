@@ -24,8 +24,6 @@
 /** The CPU. */
 static void *cpu;
 
-void (*cpu_deferred_work)(void);
-
 /** @brief Run the handlers of all pending interrupts. */
 static void irq_handler(void)
 {
@@ -49,9 +47,6 @@ bool cpu_wait(const volatile unsigned int *flag, uint64_t timeout)
   uint64_t end = (timeout > UINT64_MAX - now) ? UINT64_MAX : now + timeout;
 
   while (true) {
-    if (cpu_deferred_work != NULL) {
-      cpu_deferred_work();
-    }
     if (flag != NULL && *flag != 0) {
       return true;
     }

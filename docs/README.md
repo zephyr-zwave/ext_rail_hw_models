@@ -103,9 +103,8 @@ They need BabbleSim built with the `ext_SubG` components, see the README.md of `
 export BSIM_OUT_PATH=<output> BSIM_COMPONENTS_PATH=<bsim>/components
 export NATIVE_SIM_PATH=<zephyr>/scripts/native_simulator
 export SIMPLICITY_SDK_PATH=<modules>/hal/silabs/simplicity_sdk
-export ZWAVE_PATH=<module with drivers/zwave/zwave_radio_silabs_efr32.c> # Optional
 test/build.sh && test/run_tests.sh
 ```
 
-`app_rail.c` makes the calls of a driver itself. `app_driver.c` runs the real Zephyr driver, with the
-little it needs of the kernel in `test/zephyr_shim`.
+`app_rail.c` makes the calls of a driver itself. The Zephyr driver for Z-Wave is tested on
+the models by the tests of its own module.

@@ -126,21 +126,5 @@ else
   fail "the same seed gave another result"
 fi
 
-if [ -x ./bs_rail_driver_test ]; then
-  simulate driver "" "rail_driver_test send" "rail_driver_test echo"
-  expect "driver: frames sent" 3 "TX R[123]: 0" driver.0
-  for r in "0 rate R3" "1 rate R2" "1 rate R1"; do
-    expect "driver: ${r#* } frame received" 1 "RX FRAME channel $r .* deadbeef0141020b0320$" driver.1
-    expect "driver: ${r#* } answer received" 1 "RX FRAME channel $r .* deadbeef0141020b0320$" driver.0
-  done
-  simulate driver_busy "" "rail_driver_test send" "$((5 * MS)) CW $R2 0 $((20 * MS))"
-  expect "driver: CCA of a busy channel (-EBUSY)" 1 "TX R1: -16" driver_busy.0
-  simulate driver_beam "" "rail_test beam_tx" "rail_driver_test beam"
-  expect "driver: beam found" 1 "BEAM 0 node 5 hash 31" driver_beam.1
-  expect "driver: no beam found (-ENOMSG)" 2 "BEAM -42" driver_beam.1
-else
-  echo "SKIP: the driver: ZWAVE_PATH was not set for build.sh"
-fi
-
 [ $failures = 0 ] && echo "All tests passed" || echo "$failures failures"
 exit $((failures > 0))
