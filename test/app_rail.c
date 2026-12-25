@@ -77,6 +77,8 @@ static volatile unsigned int beam_done;
 static unsigned int sent;
 /** Send each received frame back. */
 static bool echo;
+/** When the frame to send back ended. */
+static sl_rail_time_t rx_end;
 
 /** Back to receiving after everything. */
 static const sl_rail_state_transitions_t to_rx = {SL_RAIL_RF_STATE_RX, SL_RAIL_RF_STATE_RX};
@@ -84,6 +86,7 @@ static const sl_rail_state_transitions_t to_rx = {SL_RAIL_RF_STATE_RX, SL_RAIL_R
 /** @brief Print the received frame. */
 static void rx_event(void)
 {
+  sl_rail_scheduled_tx_config_t answer = {.mode = SL_RAIL_TIME_ABSOLUTE};
   sl_rail_rx_packet_info_t info;
   sl_rail_rx_packet_details_t details;
   uint8_t frame[MAX_FRAME];
@@ -104,7 +107,16 @@ static void rx_event(void)
 
   if (echo) {
     sl_rail_write_tx_fifo(handle, frame, info.packet_bytes, true);
-    CHECK(sl_rail_start_tx(handle, details.channel, SL_RAIL_TX_OPTIONS_DEFAULT, NULL));
+    details.time_received.total_packet_bytes = info.packet_bytes;
+    CHECK(sl_rail_get_rx_time_frame_end(handle, &details));
+    rx_end = details.time_received.packet_time;
+    answer.when = rx_end - 1;
+    EXPECT(sl_rail_start_scheduled_tx(handle, details.channel, SL_RAIL_TX_OPTIONS_DEFAULT, &answer,
+                                      NULL),
+           SL_RAIL_STATUS_INVALID_PARAMETER);
+    answer.when = rx_end + SL_RAIL_ZWAVE_TIME_RX_TO_TX_US;
+    CHECK(sl_rail_start_scheduled_tx(handle, details.channel, SL_RAIL_TX_OPTIONS_DEFAULT, &answer,
+                                     NULL));
   }
 }
 
@@ -133,6 +145,9 @@ static void events_callback(sl_rail_handle_t rail_handle, sl_rail_events_t event
   if (events & SL_RAIL_EVENTS_TX_COMPLETION) {
     if (events & SL_RAIL_EVENT_TX_PACKET_SENT) {
       sent++;
+      if (echo) {
+        bs_trace_raw_time(0, "ANSWERED IN %u us\n", sl_rail_get_time(handle) - rx_end);
+      }
     }
     bs_trace_raw_time(0, "%s\n", (events & SL_RAIL_EVENT_TX_PACKET_SENT)    ? "TX SENT"
                                  : (events & SL_RAIL_EVENT_TX_CHANNEL_BUSY) ? "TX BUSY"

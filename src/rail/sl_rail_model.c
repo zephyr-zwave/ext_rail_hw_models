@@ -138,8 +138,6 @@ static struct {
   uint8_t channel;
   /** RAIL channel of each one of the ongoing reception. */
   uint8_t rx_channels[SL_RAIL_NUM_ZWAVE_CHANNELS];
-  /** When the last reception ended. */
-  bs_time_t rx_end;
 
   /** Bytes in the transmit FIFO. */
   uint16_t tx_bytes;
@@ -368,7 +366,6 @@ void rhw_radio_rx_cb(const pSubG_rx_done_t *done, const uint8_t *data)
       events |= SL_RAIL_EVENT_RX_FRAME_ERROR;
     }
   }
-  rail.rx_end = done->end_time;
 
   if (beam_check) {
     rail.state = ST_IDLE;
@@ -397,9 +394,14 @@ void rhw_radio_busy_cb(void)
   post(SL_RAIL_EVENT_TX_CHANNEL_BUSY, NULL);
 }
 
-/** @brief Start to transmit, if needed after listening. */
+/**
+ * @brief Start to transmit after a delay, if needed after listening.
+ *
+ * The time from RX to TX of the configuration is not for this, only for automatic
+ * acknowledgments: measured on an EFR32ZG23, whose frames start some 0.3 ms after the call.
+ */
 static sl_rail_status_t transmit(uint16_t channel, sl_rail_tx_options_t options,
-                                 const rhw_radio_lbt_t *lbt)
+                                 const rhw_radio_lbt_t *lbt, uint32_t delay)
 {
   const sl_rail_tx_options_t supported = SL_RAIL_TX_OPTION_REMOVE_CRC | SL_RAIL_TX_OPTION_RESEND |
                                          SL_RAIL_TX_OPTION_ALT_PREAMBLE_LEN;
@@ -407,8 +409,6 @@ static sl_rail_status_t transmit(uint16_t channel, sl_rail_tx_options_t options,
   uint16_t min_size = LENGTH_FIELD_END;
   rhw_radio_tx_t tx = {.power_dBm = rail.power, .psdu_size = rail.tx_bytes};
   bool resend = (options & SL_RAIL_TX_OPTION_RESEND) != 0;
-  bs_time_t now = nsi_hws_get_time();
-  uint32_t delay;
 
   REQUIRE(channel_exists(channel) && (options & ~supported) == 0,
           SL_RAIL_STATUS_INVALID_PARAMETER);
@@ -447,11 +447,7 @@ static sl_rail_status_t transmit(uint16_t channel, sl_rail_tx_options_t options,
   }
 
   if (rail.state == ST_IDLE) {
-    delay = rail.timings.idle_to_tx;
-  } else {
-    bs_time_t earliest = rail.rx_end + rail.timings.rx_to_tx;
-
-    delay = (rail.rx_end > 0 && earliest > now) ? earliest - now : 0;
+    delay = BS_MAX(delay, rail.timings.idle_to_tx);
   }
   rail.channel = channel;
   rail.state = ST_TX;
@@ -635,6 +631,16 @@ sl_rail_status_t sl_rail_get_rx_packet_details(sl_rail_handle_t rail_handle,
   return SL_RAIL_STATUS_NO_ERROR;
 }
 
+sl_rail_status_t sl_rail_get_rx_time_frame_end(sl_rail_handle_t rail_handle,
+                                               sl_rail_rx_packet_details_t *p_packet_details)
+{
+  REQUIRE_HANDLE(rail_handle);
+  REQUIRE(p_packet_details != NULL && p_packet_details->time_received.total_packet_bytes > 0,
+          SL_RAIL_STATUS_INVALID_PARAMETER);
+  /* It is that already */
+  return SL_RAIL_STATUS_NO_ERROR;
+}
+
 /* It is inline in some versions of RAIL */
 #undef sl_rail_copy_rx_packet
 sl_rail_status_t sl_rail_copy_rx_packet(sl_rail_handle_t rail_handle, uint8_t *p_dest,
@@ -710,7 +716,24 @@ sl_rail_status_t sl_rail_start_tx(sl_rail_handle_t rail_handle, uint16_t channel
 {
   (void)p_scheduler_info;
   REQUIRE_HANDLE(rail_handle);
-  return transmit(channel, tx_options, NULL);
+  return transmit(channel, tx_options, NULL, 0);
+}
+
+sl_rail_status_t sl_rail_start_scheduled_tx(sl_rail_handle_t rail_handle, uint16_t channel,
+                                            sl_rail_tx_options_t tx_options,
+                                            const sl_rail_scheduled_tx_config_t *p_config,
+                                            const sl_rail_scheduler_info_t *p_scheduler_info)
+{
+  int32_t delay;
+
+  (void)p_scheduler_info;
+  REQUIRE_HANDLE(rail_handle);
+  /* shortcut: only absolute times, add relative ones when a driver uses them */
+  REQUIRE(p_config != NULL && p_config->mode == SL_RAIL_TIME_ABSOLUTE,
+          SL_RAIL_STATUS_INVALID_PARAMETER);
+  delay = (int32_t)(p_config->when - sl_rail_get_time(rail_handle));
+  REQUIRE(delay >= 0, SL_RAIL_STATUS_INVALID_PARAMETER);
+  return transmit(channel, tx_options, NULL, delay);
 }
 
 sl_rail_status_t sl_rail_start_cca_lbt_tx(sl_rail_handle_t rail_handle, uint16_t channel,
@@ -732,7 +755,7 @@ sl_rail_status_t sl_rail_start_cca_lbt_tx(sl_rail_handle_t rail_handle, uint16_t
     .min_backoff = (uint32_t)p_lbt_config->lbt_min_bo_rand * p_lbt_config->lbt_backoff_us,
     .max_backoff = (uint32_t)p_lbt_config->lbt_max_bo_rand * p_lbt_config->lbt_backoff_us,
   };
-  return transmit(channel, tx_options, &lbt);
+  return transmit(channel, tx_options, &lbt, 0);
 }
 
 /*
@@ -757,7 +780,6 @@ sl_rail_status_t sl_rail_zwave_init(sl_rail_handle_t rail_handle,
   set_timing(&rail.timings.idle_to_rx, p_config->timings.idle_to_rx);
   set_timing(&rail.timings.tx_to_rx, p_config->timings.tx_to_rx);
   set_timing(&rail.timings.idle_to_tx, p_config->timings.idle_to_tx);
-  set_timing(&rail.timings.rx_to_tx, p_config->timings.rx_to_tx);
   return SL_RAIL_STATUS_NO_ERROR;
 }
 

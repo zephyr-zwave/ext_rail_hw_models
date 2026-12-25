@@ -65,7 +65,8 @@ the same interfaces. `common/phy_sync_ctrl.c` needs the header `RHW_HWLowL.h` in
 Modelled: `sl_rail_init`, `get_time`, `config_events`, `set_rx_transitions`, `set_tx_transitions`,
 `get_radio_state`, `idle`, `enable_rx_channel_hopping`, `start_rx`, `get_rx_packet_info`,
 `get_rx_packet_details`, `copy_rx_packet`, `write_tx_fifo`, `set_fixed_length`, `set_tx_power_dbm`,
-`set_tx_alt_preamble_length`, `set_next_tx_repeat`, `start_tx`, `start_cca_lbt_tx`; and
+`set_tx_alt_preamble_length`, `set_next_tx_repeat`, `start_tx`, `start_scheduled_tx` (at an absolute time), `start_cca_lbt_tx`,
+`get_rx_time_frame_end`; and
 `sl_rail_zwave_init`, `config_region`, `config_rx_channel_hopping`, `set_node_id`, `set_home_id`,
 `receive_beam`, `get_rx_beam_details`. And the tables `sl_rail_zwave_region_*` of ANZ, CN, EU, HK, IL,
 IN, JP, KR, RU and US, and `sl_rail_builtin_rx_*`.
@@ -90,6 +91,9 @@ This also works on a real EFR32ZG23, where RAIL leaves some 0.3 ms between the f
 * Starting to transmit, or idling in any mode, ends an ongoing reception at once. RAIL would wait for
   the end of the packet.
 * Nothing is received while listening before talking, and `lbt_timeout_us` is ignored.
+* A transmission starts at once, or at its scheduled time; an EFR32ZG23 takes some 0.3 ms. As there,
+  `timings.rx_to_tx` does not delay it: it is for automatic acknowledgments. Nothing is received while
+  waiting for the scheduled time.
 * No automatic acknowledgment, no filtering by node or home ID except of beams, no Long Range, no
   packet holding: the packet is available only in the events callback.
 * `CAL_NEEDED` never occurs, calibrations take no time, and the power amplifier has no limits.

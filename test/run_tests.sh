@@ -71,6 +71,8 @@ expect "R2 frame received" 1 "RX FRAME channel 1 rssi -[0-9]* $f1$" exchange.1
 expect "R1 frame received" 1 "RX FRAME channel 2 rssi -[0-9]* $f2$" exchange.1
 expect "R3 frame of 170 bytes received" 1 "RX FRAME channel 0 .* 0001.*a7$" exchange.1
 expect "answers received after sending" 4 "RX FRAME" exchange.0
+# R3: 40 bytes of preamble, 1 of start of frame, 10 and 2 of FCS, of 80 us each, after 1000 us
+expect "answer sent at its scheduled time" 1 "ANSWERED IN 5240 us" exchange.1
 
 cat > "$tmp/cut" <<X
 0 1 : 200
