@@ -15,8 +15,8 @@
  * shortcut: starting something else, or idling in any mode, ends an ongoing reception or
  * transmission at once, model the graceful modes when a driver relies on them.
  * shortcut: nothing is received while listening before talking, add it when a driver has backoffs.
- * shortcut: no automatic acknowledgment, no filtering by node or home ID other than of beams, and
- * no Long Range, add them when a driver enables them.
+ * shortcut: no automatic acknowledgment and no filtering by node or home ID other than of beams,
+ * add them when a driver enables them.
  */
 #include <math.h>
 #include <stdbool.h>
@@ -51,13 +51,17 @@
 #define LQI_MAX 255
 /** Bytes of a Z-Wave frame up to its length, which RAIL reads to know how much to send. */
 #define LENGTH_FIELD_END 8
+/** Second byte of a beam of Long Range: high bits of the node ID... */
+#define LR_NODE_ID_HIGH 0x0F
+/** ...and where the transmit power starts. */
+#define LR_TX_POWER_SHIFT 4
 /** Shortest silence between repeated transmissions, for the ramps of the PA (measured at R2)... */
 #define MIN_REPEAT_GAP_US 290
-/** ...and at R3. */
+/** ...and at R3; not measured at LR1. */
 #define MIN_REPEAT_GAP_US_R3 180
 
 /** Shortest silence between repeated transmissions at a data rate, in us. */
-#define REPEAT_GAP_US(rate) ((rate) == PSUBG_ZW_R3 ? MIN_REPEAT_GAP_US_R3 : MIN_REPEAT_GAP_US)
+#define REPEAT_GAP_US(rate) ((rate) >= PSUBG_ZW_R3 ? MIN_REPEAT_GAP_US_R3 : MIN_REPEAT_GAP_US)
 
 /** Repeat forever. */
 #define INFINITE_ITERATIONS 0xFFFF
@@ -209,6 +213,26 @@ sl_rail_packet_queue_entry_t *const sl_rail_builtin_rx_packet_queue_ptr = rx_que
     .region_id = SL_RAIL_ZWAVE_REGION_ID_##id,                                                    \
   }
 
+/** Region as REGION_2CH, with Long Range on @p lr kHz: that of a controlling device (5009 Table 5.3). */
+#define REGION_2CH_LR(name, id, r3, r2, lr)                                                       \
+  const sl_rail_zwave_region_config_t sl_rail_zwave_region_##name = {                             \
+    .frequency_hz = {(r3) * 1000U, (r2) * 1000U, (r2) * 1000U + PSUBG_ZW_R1_FREQ_OFFSET,          \
+                     (lr) * 1000U},                                                               \
+    .max_power_dbm = {NO_POWER_LIMIT, NO_POWER_LIMIT, NO_POWER_LIMIT, NO_POWER_LIMIT},            \
+    .baud_rate = {SL_RAIL_ZWAVE_BAUD_100_K, SL_RAIL_ZWAVE_BAUD_40_K, SL_RAIL_ZWAVE_BAUD_9600,     \
+                  SL_RAIL_ZWAVE_BAUD_LR},                                                         \
+    .region_id = SL_RAIL_ZWAVE_REGION_ID_##id,                                                    \
+  }
+
+/** Region with both channels of Long Range and nothing else: that of an end device. */
+#define REGION_LR(name, id, a, b)                                                                 \
+  const sl_rail_zwave_region_config_t sl_rail_zwave_region_##name = {                             \
+    .frequency_hz = {(a) * 1000U, (b) * 1000U, NO_CHANNEL, NO_CHANNEL},                           \
+    .max_power_dbm = {NO_POWER_LIMIT, NO_POWER_LIMIT, NO_POWER_LIMIT, NO_POWER_LIMIT},            \
+    .baud_rate = {SL_RAIL_ZWAVE_BAUD_LR, SL_RAIL_ZWAVE_BAUD_LR, NO_BAUD, NO_BAUD},                \
+    .region_id = SL_RAIL_ZWAVE_REGION_ID_##id,                                                    \
+  }
+
 REGION_2CH(anz, ANZ, 919800, 921400);
 REGION_2CH(cn, CN, 868400, 868400);
 REGION_2CH(eu, EU, 869850, 868400);
@@ -219,6 +243,12 @@ REGION_3CH(jp, JP, 922500, 923900, 926300);
 REGION_3CH(kr, KR, 920900, 921700, 923100);
 REGION_2CH(ru, RU, 869000, 869000);
 REGION_2CH(us, US, 916000, 908400);
+REGION_2CH_LR(us_lr_1, US_LR_1, 916000, 908400, 912000);
+REGION_2CH_LR(us_lr_2, US_LR_2, 916000, 908400, 920000);
+REGION_LR(us_lr_3, US_LR_3, 912000, 920000);
+REGION_2CH_LR(eu_lr_1, EU_LR_1, 869850, 868400, 864000);
+REGION_2CH_LR(eu_lr_2, EU_LR_2, 869850, 868400, 866000);
+REGION_LR(eu_lr_3, EU_LR_3, 864000, 866000);
 
 /** @brief Whether the region has a channel. */
 static bool channel_exists(uint16_t channel)
@@ -234,6 +264,7 @@ static rhw_radio_channel_t radio_channel(uint8_t channel)
     [SL_RAIL_ZWAVE_BAUD_9600] = PSUBG_ZW_R1,
     [SL_RAIL_ZWAVE_BAUD_40_K] = PSUBG_ZW_R2,
     [SL_RAIL_ZWAVE_BAUD_100_K] = PSUBG_ZW_R3,
+    [SL_RAIL_ZWAVE_BAUD_LR] = PSUBG_ZW_LR1,
   };
 
   return (rhw_radio_channel_t){
@@ -314,15 +345,20 @@ static void transition(sl_rail_radio_state_t state, uint32_t delay)
 /** @brief A beam was received; tell the software if it is for this node. */
 static bool beam_received(const pSubG_rx_done_t *done, const uint8_t *data)
 {
-  uint8_t node_id = data[1];
-  uint8_t hash = (done->packet_size == PSUBG_ZW_BEAM_SIZE) ? data[2]
-                                                           : SL_RAIL_ZWAVE_HOME_ID_HASH_DONT_CARE;
+  bool lr = radio_channel(rail.rx_channels[done->channel]).rate == PSUBG_ZW_LR1;
+  /* That of Long Range has 4 bits of transmit power before a node ID of 12 bits (5009) */
+  uint16_t node_id = lr ? (uint16_t)((data[1] & LR_NODE_ID_HIGH) << BITS | data[2]) : data[1];
+  uint16_t broadcast = lr ? (uint16_t)SL_RAIL_ZWAVE_NODE_ID_LONG_RANGE_BROADCAST
+                          : (uint16_t)SL_RAIL_ZWAVE_NODE_ID_BROADCAST;
+  uint8_t hash = lr                                         ? data[3]
+                 : (done->packet_size == PSUBG_ZW_BEAM_SIZE) ? data[2]
+                                                            : SL_RAIL_ZWAVE_HOME_ID_HASH_DONT_CARE;
   /* These three mean that there is no hash (G.9959 Table 8-17) */
-  bool any_hash = (hash == SL_RAIL_ZWAVE_HOME_ID_HASH_ILLEGAL_0) ||
-                  (hash == SL_RAIL_ZWAVE_HOME_ID_HASH_ILLEGAL_1) ||
-                  (hash == SL_RAIL_ZWAVE_HOME_ID_HASH_DONT_CARE) ||
+  bool any_hash = (!lr && (hash == SL_RAIL_ZWAVE_HOME_ID_HASH_ILLEGAL_0 ||
+                           hash == SL_RAIL_ZWAVE_HOME_ID_HASH_ILLEGAL_1 ||
+                           hash == SL_RAIL_ZWAVE_HOME_ID_HASH_DONT_CARE)) ||
                   (rail.home_id_hash == SL_RAIL_ZWAVE_HOME_ID_HASH_DONT_CARE);
-  bool for_us = ((node_id == SL_RAIL_ZWAVE_NODE_ID_BROADCAST) || (node_id == rail.node_id)) &&
+  bool for_us = ((node_id == broadcast) || (node_id == rail.node_id)) &&
                 (any_hash || (hash == rail.home_id_hash));
 
   if (!for_us && !(rail.options & SL_RAIL_ZWAVE_OPTION_PROMISCUOUS_BEAM_MODE)) {
@@ -334,7 +370,7 @@ static bool beam_received(const pSubG_rx_done_t *done, const uint8_t *data)
     .node_id = node_id,
     .home_id_hash = hash,
     .rssi_dbm = lrint(pSubG_RSSI_value_to_dBm(done->rssi)),
-    .lr_tx_power = SL_RAIL_ZWAVE_LR_BEAM_TX_POWER_INVALID,
+    .lr_tx_power = lr ? data[1] >> LR_TX_POWER_SHIFT : SL_RAIL_ZWAVE_LR_BEAM_TX_POWER_INVALID,
   };
   rail.beam_valid = true;
   return true;
@@ -346,7 +382,9 @@ void rhw_radio_rx_cb(const pSubG_rx_done_t *done, const uint8_t *data)
   sl_rail_events_t events = 0;
   packet_t packet;
 
-  if (done->status == PSUBG_RXSTATUS_OK && pSubG_zw_is_beam(data, done->packet_size)) {
+  if (done->status == PSUBG_RXSTATUS_OK &&
+      pSubG_zw_is_beam(radio_channel(rail.rx_channels[done->channel]).rate, data,
+                       done->packet_size)) {
     if ((beam_check || (rail.options & SL_RAIL_ZWAVE_OPTION_DETECT_BEAM_FRAMES)) &&
         beam_received(done, data)) {
       events |= SL_RAIL_EVENT_ZWAVE_BEAM;
@@ -818,7 +856,7 @@ sl_rail_status_t sl_rail_zwave_config_region(sl_rail_handle_t rail_handle,
   REQUIRE(p_region_config != NULL, SL_RAIL_STATUS_INVALID_PARAMETER);
   for (int i = 0; i < (int)SL_RAIL_NUM_ZWAVE_CHANNELS; i++) {
     REQUIRE(p_region_config->frequency_hz[i] == NO_CHANNEL ||
-              p_region_config->baud_rate[i] <= SL_RAIL_ZWAVE_BAUD_100_K,
+              p_region_config->baud_rate[i] <= SL_RAIL_ZWAVE_BAUD_LR,
             SL_RAIL_STATUS_INVALID_PARAMETER);
   }
   REQUIRE(rail.zwave && rail.state == ST_IDLE, SL_RAIL_STATUS_INVALID_STATE);
@@ -897,7 +935,7 @@ sl_rail_status_t sl_rail_zwave_receive_beam(sl_rail_handle_t rail_handle,
   REQUIRE(rail.region != NULL && rail.hop_buffer && rail.state == ST_IDLE,
           SL_RAIL_STATUS_INVALID_STATE);
 
-  /* Beams are sent at R2, but in the regions which only have R3 (G.9959 Table 7-10) */
+  /* Beams are sent at R2, but in the regions which only have R3 (G.9959 Table 7-10) or LR1 */
   for (pSubG_zw_rate_t rate = PSUBG_ZW_R2; rate < PSUBG_ZW_N_RATES && n == 0; rate++) {
     for (uint8_t c = 0; channel_exists(c); c++) {
       channels[n] = radio_channel(c);

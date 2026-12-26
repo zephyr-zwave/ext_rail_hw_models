@@ -21,8 +21,8 @@
 #define MS 1000
 /** Size of the transmit FIFO, in bytes. */
 #define TX_FIFO_BYTES 256
-/** Words of memory for hopping: enough for RAIL's 3 channels. */
-#define HOP_BUFFER_WORDS 1100
+/** Words of memory for hopping: enough for RAIL's 4 channels. */
+#define HOP_BUFFER_WORDS 1500
 /** Channels of the EU region (5005 Table 3.1): R3, R2 and R1. */
 #define EU_CHANNELS 3
 /** The one of R2, which is the one with beams. */
@@ -35,6 +35,16 @@
 #define CCA_THRESHOLD (-80)
 /** For how long to listen for that (G.9959 Table 7-27: aPhyTurnaroundTimeRXTX). */
 #define CCA_DURATION (1 * MS)
+/** Channels of a controlling device's region with Long Range: those, and that of LR1. */
+#define LR_CHANNELS 4
+/** Node which beams of Long Range are for. */
+#define LR_BEAM_NODE 0x102
+/** Transmit power in them. */
+#define LR_BEAM_POWER 7
+/** Preamble of an LR1 beam, in bits (5009 clause 5.3). */
+#define LR_BEAM_PREAMBLE_BITS (8 * 8)
+/** Biggest frame of Long Range without FCS. */
+#define LR_MAX_FRAME 202
 /** Longest transmission. */
 #define TX_TIMEOUT (2000 * MS)
 /** Longest brief check for beams. */
@@ -83,6 +93,8 @@ static volatile unsigned int beam_done;
 static unsigned int sent;
 /** Send each received frame back. */
 static bool echo;
+/** Channels to receive on. */
+static uint8_t channels = EU_CHANNELS;
 /** When the frame to send back ended. */
 static sl_rail_time_t rx_end;
 
@@ -95,13 +107,13 @@ static void rx_event(void)
   sl_rail_scheduled_tx_config_t answer = {.mode = SL_RAIL_TIME_ABSOLUTE};
   sl_rail_rx_packet_info_t info;
   sl_rail_rx_packet_details_t details;
-  uint8_t frame[MAX_FRAME];
-  char hex[2 * MAX_FRAME + 1] = "";
+  uint8_t frame[LR_MAX_FRAME];
+  char hex[2 * LR_MAX_FRAME + 1] = "";
   sl_rail_rx_packet_handle_t packet;
 
   packet = sl_rail_get_rx_packet_info(handle, SL_RAIL_RX_PACKET_HANDLE_NEWEST, &info);
   if (packet == SL_RAIL_RX_PACKET_HANDLE_INVALID ||
-      info.packet_status != SL_RAIL_RX_PACKET_READY_SUCCESS || info.packet_bytes > MAX_FRAME) {
+      info.packet_status != SL_RAIL_RX_PACKET_READY_SUCCESS || info.packet_bytes > LR_MAX_FRAME) {
     bs_trace_error_time_line("No packet\n");
   }
   CHECK(sl_rail_get_rx_packet_details(handle, packet, &details));
@@ -140,8 +152,9 @@ static void events_callback(sl_rail_handle_t rail_handle, sl_rail_events_t event
     sl_rail_zwave_beam_details_t beam;
 
     CHECK(sl_rail_zwave_get_rx_beam_details(handle, &beam));
-    bs_trace_raw_time(0, "RX BEAM channel %u node %u hash %02x rssi %d\n", beam.channel_index,
-                      beam.node_id, beam.home_id_hash, beam.rssi_dbm);
+    bs_trace_raw_time(0, "RX BEAM channel %u node %u hash %02x rssi %d power %u\n",
+                      beam.channel_index, beam.node_id, beam.home_id_hash, beam.rssi_dbm,
+                      beam.lr_tx_power);
     beam_done = 1;
   }
   if (events & SL_RAIL_EVENT_RX_CHANNEL_HOPPING_COMPLETE) {
@@ -209,7 +222,7 @@ static void radio_start(void)
   sl_rail_rx_channel_hopping_config_t hop = {
     .p_buffer = hop_buffer,
     .buffer_words = HOP_BUFFER_WORDS,
-    .number_of_channels = EU_CHANNELS,
+    .number_of_channels = channels,
     .p_entries = hop_entries,
   };
 
@@ -230,7 +243,7 @@ static void send(uint8_t channel, uint8_t size, bool cca)
 {
   const sl_rail_lbt_config_t lbt = {
     .lbt_tries = 1, .lbt_threshold_dbm = CCA_THRESHOLD, .lbt_duration_us = CCA_DURATION};
-  uint8_t frame[MAX_FRAME];
+  uint8_t frame[LR_MAX_FRAME];
 
   for (int i = 0; i < size; i++) {
     frame[i] = channel + i;
@@ -381,6 +394,56 @@ static void role_abort(void)
   radio_stop();
 }
 
+/** @brief Send a frame on both channels of an end device, and then a beam on the first one. */
+static void role_lr_send(void)
+{
+  static const uint8_t beam[] = {0x55, LR_BEAM_POWER << 4 | LR_BEAM_NODE >> 8,
+                                 LR_BEAM_NODE & 0xFF, BEAM_HASH};
+  const sl_rail_tx_repeat_config_t repeat = {.iterations = BEAM_REPETITIONS};
+
+  channels = 2;
+  CHECK(sl_rail_zwave_config_region(handle, &sl_rail_zwave_region_eu_lr_3));
+  radio_start();
+  for (uint8_t c = 0; c < channels; c++) {
+    cpu_sleep_until((10 + c * 50) * MS);
+    send(c, LR_MAX_FRAME, true);
+    cpu_wait(&tx_done, TX_TIMEOUT);
+  }
+  cpu_sleep_until(100 * MS);
+  sl_rail_write_tx_fifo(handle, beam, sizeof(beam), true);
+  sl_rail_set_fixed_length(handle, sizeof(beam));
+  CHECK(sl_rail_set_tx_alt_preamble_length(handle, LR_BEAM_PREAMBLE_BITS));
+  CHECK(sl_rail_set_next_tx_repeat(handle, &repeat));
+  CHECK(sl_rail_start_tx(handle, 0,
+                         SL_RAIL_TX_OPTION_REMOVE_CRC | SL_RAIL_TX_OPTION_RESEND |
+                           SL_RAIL_TX_OPTION_ALT_PREAMBLE_LEN,
+                         NULL));
+  cpu_sleep_until(END);
+  radio_stop();
+}
+
+/** @brief Receive as a controlling device does, with Long Range on one channel. */
+static void role_lr_listen(void)
+{
+  channels = LR_CHANNELS;
+  CHECK(sl_rail_zwave_config_region(handle, &sl_rail_zwave_region_eu_lr_1));
+  role_listen();
+}
+
+/** @brief Receive as an end device, and check briefly for a beam. */
+static void role_lr_beam(void)
+{
+  channels = 2;
+  CHECK(sl_rail_zwave_config_region(handle, &sl_rail_zwave_region_eu_lr_3));
+  radio_start();
+  cpu_sleep_until(90 * MS);
+  radio_stop();
+  beam_check(LR_BEAM_NODE);
+  cpu_sleep_until(120 * MS);
+  beam_check(LR_BEAM_NODE);
+  beam_check(LR_BEAM_NODE & 0xFF);
+}
+
 int app_main(void)
 {
   static const struct {
@@ -389,7 +452,8 @@ int app_main(void)
   } roles[] = {
     {"send", role_send},       {"listen", role_listen},   {"echo", role_echo},
     {"beam_tx", role_beam_tx}, {"beam_rx", role_beam_rx}, {"beam_sweep", role_beam_sweep},
-    {"abort", role_abort},
+    {"abort", role_abort},     {"lr_send", role_lr_send}, {"lr_listen", role_lr_listen},
+    {"lr_beam", role_lr_beam},
   };
 
   for (size_t i = 0; i < sizeof(roles) / sizeof(roles[0]); i++) {

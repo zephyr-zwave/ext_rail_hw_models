@@ -69,7 +69,7 @@ Modelled: `sl_rail_init`, `get_time`, `config_events`, `set_rx_transitions`, `se
 `get_rx_time_frame_end`; and
 `sl_rail_zwave_init`, `config_region`, `config_rx_channel_hopping`, `set_node_id`, `set_home_id`,
 `receive_beam`, `get_rx_beam_details`. And the tables `sl_rail_zwave_region_*` of ANZ, CN, EU, HK, IL,
-IN, JP, KR, RU and US, and `sl_rail_builtin_rx_*`.
+IN, JP, KR, RU, US, `us_lr_*` and `eu_lr_*`, and `sl_rail_builtin_rx_*`.
 
 Stubs, which only check the handle and succeed: `sl_rail_config_cal`, `calibrate`, `config_sleep`,
 `init_power_manager`, `sl_rail_util_pa_init`, `sl_rail_util_pa_post_init` (needed before setting the
@@ -96,7 +96,7 @@ This also works on a real EFR32ZG23, where RAIL leaves some 0.3 ms between the f
   waiting for the scheduled time.
 * `start_tx_stream` is there but fails.
 * `get_channel_hopping_rssi` is there but never has a value.
-* No automatic acknowledgment, no filtering by node or home ID except of beams, no Long Range, no
+* No automatic acknowledgment, no filtering by node or home ID except of beams, no
   packet holding: the packet is available only in the events callback.
 * `CAL_NEEDED` never occurs, calibrations take no time, and the power amplifier has no limits.
 * The time stamp of received packets is that of their end, whatever the software asks for.

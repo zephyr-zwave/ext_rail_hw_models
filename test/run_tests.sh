@@ -120,6 +120,15 @@ expect "frame received after checking for beams" 1 "RX FRAME channel 0" beam_scr
 simulate no_beam "" "$((10 * MS)) TX R1 $R1 0 0102030401410a0d0255aa" "rail_test beam_rx"
 expect "no beam found when there is none" 5 "NO BEAM" no_beam.1
 
+# Long Range: an end device has channels A and B, and this controlling device only A
+simulate lr "" "rail_test lr_send" "rail_test lr_listen" "rail_test lr_beam"
+expect "LR1 frame of 204 bytes received by a controller" 1 "RX FRAME channel 3 .* 0001.*c9$" lr.1
+expect "nothing else received" 1 "RX [FE]" lr.1
+expect "LR1 frames received by an end device" 1 "RX FRAME channel 0 .* 0001.*c9$" lr.2
+expect "in its other channel too" 1 "RX FRAME channel 1 .* 0102.*ca$" lr.2
+expect "LR1 beam found" 1 "RX BEAM channel 0 node 258 hash 31 .* power 7" lr.2
+expect "no beam before, or for another node" 2 "NO BEAM" lr.2
+
 # Determinism, with a link in which some frames are lost
 marginal="-rs=7 -argschannel -at=100 -atextra=3"
 simulate marginal "$marginal" "rail_test send" "rail_test echo"
