@@ -43,6 +43,12 @@
 #define BEAM_PREAMBLE_BITS (20 * 8)
 /** A continuous beam at R2 (G.9959 clause 8.1.3.12): 51 fragments of 4.8 ms are 245 ms. */
 #define BEAM_REPETITIONS 50
+/** First check of a sweep, within the beam. */
+#define BEAM_SWEEP_START (30 * MS)
+/** Two beam frames of 4.8 ms and gaps of 290 us, and less than a gap, which moves the phase. */
+#define BEAM_SWEEP_STEP (2 * (4800 + 290) + 250)
+/** Checks until the phase went through a whole frame. */
+#define BEAM_SWEEP_CHECKS 21
 /** Node which beams are for. */
 #define BEAM_NODE 5
 /** Hash of its network. */
@@ -298,12 +304,28 @@ static void role_beam_tx(void)
   bs_trace_raw_time(0, "BEAM SENT %u\n", sent);
 }
 
+/** @brief Check briefly for a beam to @p node. */
+static void beam_check(sl_rail_zwave_node_id_t node)
+{
+  const sl_rail_events_t events =
+    SL_RAIL_EVENT_ZWAVE_BEAM | SL_RAIL_EVENT_RX_CHANNEL_HOPPING_COMPLETE;
+
+  bs_trace_raw_time(0, "BEAM CHECK\n");
+  beam_done = 0;
+  CHECK(sl_rail_zwave_set_node_id(handle, node));
+  CHECK(sl_rail_config_events(handle, events, events));
+  CHECK(sl_rail_zwave_receive_beam(handle, NULL, NULL));
+  if (!cpu_wait(&beam_done, BEAM_TIMEOUT)) {
+    bs_trace_error_time_line("The check for beams did not end\n");
+  }
+  CHECK(sl_rail_config_events(handle, events, SL_RAIL_EVENTS_NONE));
+  CHECK(sl_rail_idle(handle, SL_RAIL_IDLE_ABORT, true));
+}
+
 /** @brief Check briefly for a beam at some times, and then receive again. */
 static void role_beam_rx(void)
 {
   static const int times[] = {5, 50, 123, 200, 300};
-  const sl_rail_events_t events =
-    SL_RAIL_EVENT_ZWAVE_BEAM | SL_RAIL_EVENT_RX_CHANNEL_HOPPING_COMPLETE;
 
   EXPECT(sl_rail_zwave_receive_beam(handle, NULL, NULL), SL_RAIL_STATUS_INVALID_STATE);
   radio_start();
@@ -312,17 +334,8 @@ static void role_beam_rx(void)
 
   for (size_t i = 0; i < sizeof(times) / sizeof(times[0]); i++) {
     cpu_sleep_until(times[i] * MS);
-    bs_trace_raw_time(0, "BEAM CHECK\n");
-    beam_done = 0;
     /* The last but one is for another node */
-    CHECK(sl_rail_zwave_set_node_id(handle, (times[i] == 200) ? BEAM_NODE + 1 : BEAM_NODE));
-    CHECK(sl_rail_config_events(handle, events, events));
-    CHECK(sl_rail_zwave_receive_beam(handle, NULL, NULL));
-    if (!cpu_wait(&beam_done, BEAM_TIMEOUT)) {
-      bs_trace_error_time_line("The check for beams did not end\n");
-    }
-    CHECK(sl_rail_config_events(handle, events, SL_RAIL_EVENTS_NONE));
-    CHECK(sl_rail_idle(handle, SL_RAIL_IDLE_ABORT, true));
+    beam_check((times[i] == 200) ? BEAM_NODE + 1 : BEAM_NODE);
   }
 
   CHECK(sl_rail_zwave_config_region(handle, &sl_rail_zwave_region_eu));
@@ -330,6 +343,17 @@ static void role_beam_rx(void)
   radio_start();
   cpu_sleep_until(400 * MS);
   radio_stop();
+}
+
+/** @brief Check for a beam at every phase of its frames, also between them. */
+static void role_beam_sweep(void)
+{
+  radio_start();
+  radio_stop();
+  for (int i = 0; i < BEAM_SWEEP_CHECKS; i++) {
+    cpu_sleep_until(BEAM_SWEEP_START + i * BEAM_SWEEP_STEP);
+    beam_check(BEAM_NODE);
+  }
 }
 
 /** @brief Stop a transmission midway, and then receive and send again; and misuse RAIL. */
@@ -364,7 +388,8 @@ int app_main(void)
     void (*run)(void);
   } roles[] = {
     {"send", role_send},       {"listen", role_listen},   {"echo", role_echo},
-    {"beam_tx", role_beam_tx}, {"beam_rx", role_beam_rx}, {"abort", role_abort},
+    {"beam_tx", role_beam_tx}, {"beam_rx", role_beam_rx}, {"beam_sweep", role_beam_sweep},
+    {"abort", role_abort},
   };
 
   for (size_t i = 0; i < sizeof(roles) / sizeof(roles[0]); i++) {

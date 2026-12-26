@@ -56,6 +56,9 @@
 /** ...and at R3. */
 #define MIN_REPEAT_GAP_US_R3 180
 
+/** Shortest silence between repeated transmissions at a data rate, in us. */
+#define REPEAT_GAP_US(rate) ((rate) == PSUBG_ZW_R3 ? MIN_REPEAT_GAP_US_R3 : MIN_REPEAT_GAP_US)
+
 /** Repeat forever. */
 #define INFINITE_ITERATIONS 0xFFFF
 
@@ -439,8 +442,7 @@ static sl_rail_status_t transmit(uint16_t channel, sl_rail_tx_options_t options,
                        ? rail.alt_preamble_bits
                        : pSubG_zw_preamble_bytes[tx.channel.rate] * BITS;
   tx.packets = rail.repeat.iterations + 1;
-  tx.gap = BS_MAX(rail.repeat.delay_or_hop.delay_us,
-                  tx.channel.rate == PSUBG_ZW_R3 ? MIN_REPEAT_GAP_US_R3 : MIN_REPEAT_GAP_US);
+  tx.gap = BS_MAX(rail.repeat.delay_or_hop.delay_us, REPEAT_GAP_US(tx.channel.rate));
   rail.repeat.iterations = 0;
   if (lbt != NULL) {
     tx.lbt = *lbt;
@@ -893,7 +895,8 @@ sl_rail_status_t sl_rail_zwave_receive_beam(sl_rail_handle_t rail_handle,
       channels[n] = radio_channel(c);
       if (channels[n].rate == rate) {
         rail.rx_channels[n++] = c;
-        duration += pSubG_zw_beam_check_us(rate);
+        /* A chip also finds a beam when it starts between two frames (measured: 1471 of 1471) */
+        duration += pSubG_zw_beam_check_us(rate) + REPEAT_GAP_US(rate);
       }
     }
   }

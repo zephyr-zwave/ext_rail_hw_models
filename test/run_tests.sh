@@ -108,6 +108,10 @@ expect "invalid calls not refused" 0 "NOT REFUSED" beam.1
 expect "beam found in brief checks" 2 "RX BEAM channel 1 node 5 hash 31" beam.1
 expect "no beam before, after, or for another node" 3 "NO BEAM" beam.1
 
+simulate beam_sweep "" "rail_test beam_tx" "rail_test beam_sweep"
+expect "beam found whenever the check starts" 21 "RX BEAM" beam_sweep.1
+expect "beam never missed" 0 "NO BEAM" beam_sweep.1
+
 simulate beam_script "" "$((10 * MS)) BEAM R2 $R2 0 5 31 $((275 * MS))
 $((350 * MS)) TX R3 $R3 0 0102030401410a0d0255aa" "rail_test beam_rx"
 expect "beam of a bare device found in brief checks" 2 "RX BEAM channel 1 node 5 hash" beam_script.1
