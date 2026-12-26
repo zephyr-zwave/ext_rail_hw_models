@@ -643,6 +643,14 @@ sl_rail_status_t sl_rail_get_rx_time_frame_end(sl_rail_handle_t rail_handle,
   return SL_RAIL_STATUS_NO_ERROR;
 }
 
+int16_t sl_rail_get_channel_hopping_rssi(sl_rail_handle_t rail_handle, uint8_t channel_index)
+{
+  (void)rail_handle;
+  (void)channel_index;
+  /* shortcut: only there to link, measure when a test needs the level of an idle channel */
+  return SL_RAIL_RSSI_INVALID;
+}
+
 sl_rail_status_t sl_rail_start_tx_stream(sl_rail_handle_t rail_handle, uint16_t channel,
                                          sl_rail_stream_mode_t mode,
                                          sl_rail_tx_options_t tx_options)
