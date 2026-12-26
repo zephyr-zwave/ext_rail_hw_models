@@ -41,8 +41,8 @@
 #define RX_FIFO_BYTES 512
 /** Smallest transmit FIFO RAIL supports, in bytes. */
 #define MIN_TX_FIFO_BYTES 64
-/** Words RAIL needs per channel for hopping (measured: 1050 for 3 channels). */
-#define HOP_BUFFER_WORDS_PER_CHANNEL 350
+/** Words RAIL needs for hopping (measured: the same for 2, 3 and 4 channels). */
+#define HOP_BUFFER_WORDS 1050
 /** RAIL's unit of power, per dBm. */
 #define DDBM_PER_DBM 10.0
 /** Bits per byte. */
@@ -883,7 +883,7 @@ sl_rail_status_t sl_rail_zwave_config_rx_channel_hopping(
           SL_RAIL_STATUS_INVALID_PARAMETER);
   REQUIRE(rail.state == ST_IDLE, SL_RAIL_STATUS_INVALID_STATE);
 
-  needed = p_config->number_of_channels * HOP_BUFFER_WORDS_PER_CHANNEL;
+  needed = HOP_BUFFER_WORDS;
   if (p_config->buffer_words < needed) {
     p_config->buffer_words = needed;
     return SL_RAIL_STATUS_INVALID_PARAMETER;
