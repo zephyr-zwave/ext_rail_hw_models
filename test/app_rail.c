@@ -44,7 +44,7 @@
 /** Preamble of an LR1 beam, in bits (5009 clause 5.3). */
 #define LR_BEAM_PREAMBLE_BITS (8 * 8)
 /** Biggest frame of Long Range without FCS. */
-#define LR_MAX_FRAME 202
+#define LR_MAX_FRAME 188
 /** Longest transmission. */
 #define TX_TIMEOUT (2000 * MS)
 /** Longest brief check for beams. */

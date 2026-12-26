@@ -122,10 +122,10 @@ expect "no beam found when there is none" 5 "NO BEAM" no_beam.1
 
 # Long Range: an end device has channels A and B, and this controlling device only A
 simulate lr "" "rail_test lr_send" "rail_test lr_listen" "rail_test lr_beam"
-expect "LR1 frame of 204 bytes received by a controller" 1 "RX FRAME channel 3 .* 0001.*c9$" lr.1
+expect "LR1 frame of 190 bytes received by a controller" 1 "RX FRAME channel 3 .* 0001.*bb$" lr.1
 expect "nothing else received" 1 "RX [FE]" lr.1
-expect "LR1 frames received by an end device" 1 "RX FRAME channel 0 .* 0001.*c9$" lr.2
-expect "in its other channel too" 1 "RX FRAME channel 1 .* 0102.*ca$" lr.2
+expect "LR1 frames received by an end device" 1 "RX FRAME channel 0 .* 0001.*bb$" lr.2
+expect "in its other channel too" 1 "RX FRAME channel 1 .* 0102.*bc$" lr.2
 expect "LR1 beam found" 1 "RX BEAM channel 0 node 258 hash 31 .* power 7" lr.2
 expect "no beam before, or for another node" 2 "NO BEAM" lr.2
 
