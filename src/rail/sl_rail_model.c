@@ -57,11 +57,16 @@
 #define LR_TX_POWER_SHIFT 4
 /** Shortest silence between repeated transmissions, for the ramps of the PA (measured at R2)... */
 #define MIN_REPEAT_GAP_US 290
-/** ...and at R3; not measured at LR1. */
+/** ...at R3... */
 #define MIN_REPEAT_GAP_US_R3 180
+/** ...and at LR1 (729 beams more take 824.4 ms more). */
+#define MIN_REPEAT_GAP_US_LR1 91
 
 /** Shortest silence between repeated transmissions at a data rate, in us. */
-#define REPEAT_GAP_US(rate) ((rate) >= PSUBG_ZW_R3 ? MIN_REPEAT_GAP_US_R3 : MIN_REPEAT_GAP_US)
+#define REPEAT_GAP_US(rate)                      \
+  (((rate) == PSUBG_ZW_LR1)  ? MIN_REPEAT_GAP_US_LR1 \
+   : ((rate) == PSUBG_ZW_R3) ? MIN_REPEAT_GAP_US_R3  \
+                             : MIN_REPEAT_GAP_US)
 
 /** Repeat forever. */
 #define INFINITE_ITERATIONS 0xFFFF
