@@ -8,8 +8,7 @@
  * @brief Thin layer over the connection to the phy (derived from NRF_HWLowL.h of
  *        ext_nRF_hw_models, with the same functions).
  *
- * shortcut: the device's clock is that of the phy, add the crystal model of the nRF models when a
- * test needs clock drift.
+ * shortcut: the device's clock is that of the phy, add a crystal model when a test needs clock drift.
  */
 #ifndef RAIL_HW_MODELS_HWLOWL_H
 #define RAIL_HW_MODELS_HWLOWL_H

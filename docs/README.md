@@ -18,13 +18,12 @@ Licence: Apache 2.0, see [LICENSE](LICENSE).
 
 | Path | What |
 |---|---|
-| `src/HW_models/irq_ctrl.*` | Interrupt controller, with the API of the nRF models (`hw_irq_ctrl_*`) |
-| `src/HW_models/fake_timer.*` | Wakes the CPU from busy waits, as in the nRF models |
-| `src/HW_models/bstest_ticker.*` | Wakes a test at a fixed period, as in the nRF models |
+| `src/HW_models/irq_ctrl.*` | Interrupt controller (`hw_irq_ctrl_*`) |
+| `src/HW_models/fake_timer.*` | Wakes the CPU from busy waits |
 | `src/HW_models/tick_timer.*` | `hwtimer_set_tick_one_shot()`, as native_simulator's own, for the system timer |
 | `src/HW_models/RHW_RADIO.*` | Radio: receives, listens before talking, and transmits through the phy |
 | `src/HW_models/RHW_HWLowL.*` | Connection to the phy (`hwll_*`) |
-| `src/HW_models/NHW_config.h` | Interrupt numbers |
+| `src/HW_models/RHW_config.h` | Interrupt numbers |
 | `src/rail/sl_rail_model.*` | The RAIL API |
 | `src/rail_config/em_device.h` | Tells the RAIL headers that they are built for an EFR32xG23 |
 | `make_inc/hw_files` | All source files, relative to the root of the repository |
@@ -55,10 +54,8 @@ The board must, in this order (`test/board/` does all of it):
    `IRQ_CONNECT(RHW_RAIL_IRQ, 1, sl_rail_model_isr, NULL, 0)`.
 5. On exit, call `hwll_disconnect_phy()`, or `hwll_terminate_simulation()` to end that of all.
 
-Zephyr's `boards/native/nrf_bsim/irq_handler.c`, with this `NHW_config.h`, and its
-`drivers/timer/native_sim_timer.c`, with `TIMER_TICK_IRQ` defined as `RHW_TIMER_IRQ`, are written for
-the same interfaces. `common/phy_sync_ctrl.c` needs the header `RHW_HWLowL.h` instead of
-`NRF_HWLowL.h`, and no `xo_model_set_toffset()`.
+In Zephyr, `boards/native/efr32zg23_bsim` of the Z-Wave module is such a board; its system timer is
+`drivers/timer/native_sim_timer.c`, with `TIMER_TICK_IRQ` defined as `RHW_TIMER_IRQ`.
 
 ### RAIL functions
 

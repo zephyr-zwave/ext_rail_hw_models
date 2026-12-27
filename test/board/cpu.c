@@ -13,7 +13,7 @@
 #include "nsi_cpu_if.h"
 #include "nsi_hw_scheduler.h"
 #include "nsi_main.h"
-#include "NHW_config.h"
+#include "RHW_config.h"
 #include "sl_rail_model.h"
 #include "tick_timer.h"
 #include "board.h"

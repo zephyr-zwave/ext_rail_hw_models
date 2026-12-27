@@ -7,8 +7,7 @@
  * @file
  * @brief The host side of the test board: command line, tracing, and keeping in sync with the phy.
  *
- * In Zephyr's nrf_bsim boards bsim_args_runner.c, phy_sync_ctrl.c and runner_hooks.c do this;
- * this is the minimum of them.
+ * In Zephyr the board's bsim_args_runner.c does this; this is the minimum of it.
  */
 #include <limits.h>
 #include <stdarg.h>

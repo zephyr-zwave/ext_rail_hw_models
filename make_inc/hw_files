@@ -1,6 +1,5 @@
 src/HW_models/RHW_HWLowL.c
 src/HW_models/RHW_RADIO.c
-src/HW_models/bstest_ticker.c
 src/HW_models/fake_timer.c
 src/HW_models/irq_ctrl.c
 src/HW_models/tick_timer.c

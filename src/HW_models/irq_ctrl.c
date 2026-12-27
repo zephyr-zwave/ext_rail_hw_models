@@ -18,7 +18,7 @@
  * Implementation spec:
  *   This file provides the implementation of a generic interrupt controller,
  *   and instantiates N of them (and initializes them at startup),
- *   as described in the configuration (NHW_config.h).
+ *   as described in the configuration (RHW_config.h).
  *
  *   This interrupt controller must be paired with dedicated interrupt handling
  *   code.
@@ -36,8 +36,8 @@
 
 #include <stdint.h>
 #include <string.h>
-#include "NHW_common_types.h"
-#include "NHW_config.h"
+#include "RHW_common_types.h"
+#include "RHW_config.h"
 #include "nsi_cpun_if.h"
 #include "bs_types.h"
 #include "bs_tracing.h"
@@ -46,7 +46,7 @@
 #include "nsi_tasks.h"
 #include "nsi_hws_models_if.h"
 
-#define IRQ_64s ((NHW_INTCTRL_MAX_INTLINES+63)/64)
+#define IRQ_64s ((RHW_INTCTRL_MAX_INTLINES+63)/64)
 
 struct intctrl_status {
   uint64_t irq_lines[IRQ_64s]; /*Level of interrupt lines from peripherals*/
@@ -62,7 +62,7 @@ struct intctrl_status {
    */
   uint64_t irq_mask[IRQ_64s];
 
-  uint8_t irq_prio[NHW_INTCTRL_MAX_INTLINES]; /*Priority of each interrupt*/
+  uint8_t irq_prio[RHW_INTCTRL_MAX_INTLINES]; /*Priority of each interrupt*/
   /*note that prio = 0 == highest, prio=255 == lowest*/
 
   int currently_running_prio;
@@ -79,16 +79,16 @@ struct intctrl_status {
   bool awaking_CPU; /* Is this instance raising an interrupt to the CPU in a delta cycle */
 };
 
-static struct intctrl_status nhw_intctrl_st[NHW_INTCTRL_TOTAL_INST];
+static struct intctrl_status rhw_intctrl_st[RHW_INTCTRL_TOTAL_INST];
 
 static bs_time_t Timer_irq_ctrl = TIME_NEVER;
 
 static void hw_irq_ctrl_init(void)
 {
-  for (int i= 0; i < NHW_INTCTRL_TOTAL_INST; i++) {
-    struct intctrl_status *el = &nhw_intctrl_st[i];
+  for (int i= 0; i < RHW_INTCTRL_TOTAL_INST; i++) {
+    struct intctrl_status *el = &rhw_intctrl_st[i];
 
-    memset(el->irq_prio, 255, NHW_INTCTRL_MAX_INTLINES);
+    memset(el->irq_prio, 255, RHW_INTCTRL_MAX_INTLINES);
     el->currently_running_prio = 256; /*255 is the lowest prio interrupt*/
   }
 }
@@ -97,27 +97,27 @@ NSI_TASK(hw_irq_ctrl_init, HW_INIT, 100);
 
 void hw_irq_ctrl_set_cur_prio(unsigned int inst, int new)
 {
-  nhw_intctrl_st[inst].currently_running_prio = new;
+  rhw_intctrl_st[inst].currently_running_prio = new;
 }
 
 int hw_irq_ctrl_get_cur_prio(unsigned int inst)
 {
-  return nhw_intctrl_st[inst].currently_running_prio;
+  return rhw_intctrl_st[inst].currently_running_prio;
 }
 
 void hw_irq_ctrl_prio_set(unsigned int inst, unsigned int irq, unsigned int prio)
 {
-  nhw_intctrl_st[inst].irq_prio[irq] = prio;
+  rhw_intctrl_st[inst].irq_prio[irq] = prio;
 }
 
 uint8_t hw_irq_ctrl_get_prio(unsigned int inst, unsigned int irq)
 {
-  return nhw_intctrl_st[inst].irq_prio[irq];
+  return rhw_intctrl_st[inst].irq_prio[irq];
 }
 
 static inline bool irq_status_not_zero(unsigned int inst) {
   for (int i = 0; i < IRQ_64s; i++) {
-    if (nhw_intctrl_st[inst].irq_status[i] != 0) {
+    if (rhw_intctrl_st[inst].irq_status[i] != 0) {
       return true;
     }
   }
@@ -132,7 +132,7 @@ static inline bool irq_status_not_zero(unsigned int inst) {
  */
 int hw_irq_ctrl_get_highest_prio_irq(unsigned int inst)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
 
   if (this->irqs_locked) {
     return -1;
@@ -160,7 +160,7 @@ int hw_irq_ctrl_get_highest_prio_irq(unsigned int inst)
 
 uint32_t hw_irq_ctrl_get_current_lock(unsigned int inst)
 {
-  return nhw_intctrl_st[inst].irqs_locked;
+  return rhw_intctrl_st[inst].irqs_locked;
 }
 
 /*
@@ -170,7 +170,7 @@ uint32_t hw_irq_ctrl_get_current_lock(unsigned int inst)
  */
 uint32_t hw_irq_ctrl_change_lock(unsigned int inst, uint32_t new_lock)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
   uint32_t previous_lock = this->irqs_locked;
 
   this->irqs_locked = new_lock;
@@ -185,7 +185,7 @@ uint32_t hw_irq_ctrl_change_lock(unsigned int inst, uint32_t new_lock)
 
 void hw_irq_ctrl_clear_all_enabled_irqs(unsigned int inst)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
 
   for (int i=0; i < IRQ_64s; i++) {
     this->irq_status[i]  = 0U;
@@ -202,7 +202,7 @@ void hw_irq_ctrl_clear_all_enabled_irqs(unsigned int inst)
  */
 void hw_irq_ctrl_clear_all_irqs(unsigned int inst)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
 
   for (int i=0; i < IRQ_64s; i++) {
     this->irq_status[i]  = 0U;
@@ -218,7 +218,7 @@ void hw_irq_ctrl_clear_all_irqs(unsigned int inst)
  */
 void hw_irq_ctrl_disable_irq(unsigned int inst, unsigned int irq)
 {
-  nhw_intctrl_st[inst].irq_mask[irq/64] &= ~((uint64_t)1<<(irq%64));
+  rhw_intctrl_st[inst].irq_mask[irq/64] &= ~((uint64_t)1<<(irq%64));
 }
 
 /*
@@ -230,7 +230,7 @@ void hw_irq_ctrl_disable_irq(unsigned int inst, unsigned int irq)
  */
 int hw_irq_ctrl_is_irq_enabled(unsigned int inst, unsigned int irq)
 {
-  return (nhw_intctrl_st[inst].irq_mask[irq/64] & ((uint64_t)1 << (irq%64)))?1:0;
+  return (rhw_intctrl_st[inst].irq_mask[irq/64] & ((uint64_t)1 << (irq%64)))?1:0;
 }
 
 /*
@@ -242,7 +242,7 @@ int hw_irq_ctrl_is_irq_enabled(unsigned int inst, unsigned int irq)
  */
 int hw_irq_ctrl_is_irq_pending(unsigned int inst, unsigned int irq)
 {
-  return (nhw_intctrl_st[inst].irq_premask[irq/64] & ((uint64_t)1 << (irq%64)))?1:0;
+  return (rhw_intctrl_st[inst].irq_premask[irq/64] & ((uint64_t)1 << (irq%64)))?1:0;
 }
 
 /*
@@ -254,7 +254,7 @@ int hw_irq_ctrl_is_irq_pending(unsigned int inst, unsigned int irq)
  */
 void hw_irq_ctrl_clear_irq(unsigned int inst, unsigned int irq)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
   uint64_t irq_bit = ((uint64_t)1<<(irq%64));
   uint irq_idx = irq/64;
 
@@ -273,7 +273,7 @@ void hw_irq_ctrl_clear_irq(unsigned int inst, unsigned int irq)
  */
 void hw_irq_ctrl_reeval_level_irq(unsigned int inst, unsigned int irq)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
   uint64_t irq_bit = ((uint64_t)1<<(irq%64));
   uint irq_idx = irq/64;
 
@@ -299,7 +299,7 @@ void hw_irq_ctrl_reeval_level_irq(unsigned int inst, unsigned int irq)
  */
 void hw_irq_ctrl_enable_irq(unsigned int inst, unsigned int irq)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
   uint64_t irq_bit = ((uint64_t)1<<(irq%64));
   uint irq_idx = irq/64;
 
@@ -314,16 +314,16 @@ void hw_irq_ctrl_enable_irq(unsigned int inst, unsigned int irq)
  */
 int hw_irq_ctrl_set_wake_even_if_lock(unsigned int inst, int value)
 {
-  int current =  nhw_intctrl_st[inst].wake_even_if_lock;
-  nhw_intctrl_st[inst].wake_even_if_lock = (value!=0);
+  int current =  rhw_intctrl_st[inst].wake_even_if_lock;
+  rhw_intctrl_st[inst].wake_even_if_lock = (value!=0);
   return current;
 }
 
 static inline void hw_irq_ctrl_irq_raise_prefix(unsigned int inst, unsigned int irq)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
 
-  if ( irq < NHW_INTCTRL_MAX_INTLINES ) {
+  if ( irq < RHW_INTCTRL_MAX_INTLINES ) {
     uint64_t irq_bit = ((uint64_t)1<<(irq%64));
     uint irq_idx = irq/64;
 
@@ -350,7 +350,7 @@ static inline void hw_irq_ctrl_irq_raise_prefix(unsigned int inst, unsigned int 
  */
 void hw_irq_ctrl_set_irq(int inst, unsigned int irq)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
 
   hw_irq_ctrl_irq_raise_prefix(inst, irq);
   if ((this->irqs_locked == false) || (this->lock_ignore) || (this->wake_even_if_lock)) {
@@ -383,9 +383,9 @@ void hw_irq_ctrl_set_irq(int inst, unsigned int irq)
  */
 void hw_irq_ctrl_raise_level_irq_line(int inst, unsigned int irq)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
 
-  if ( irq >= NHW_INTCTRL_MAX_INTLINES ) {
+  if ( irq >= RHW_INTCTRL_MAX_INTLINES ) {
     bs_trace_error_line_time("Phony interrupts cannot use this API\n");
   }
 
@@ -408,19 +408,19 @@ void hw_irq_ctrl_raise_level_irq_line(int inst, unsigned int irq)
  */
 void hw_irq_ctrl_lower_level_irq_line(int inst, unsigned int irq)
 {
-  if ( irq >= NHW_INTCTRL_MAX_INTLINES ) {
+  if ( irq >= RHW_INTCTRL_MAX_INTLINES ) {
     bs_trace_error_line_time("Phony interrupts cannot use this API\n");
   }
   uint64_t irq_bit = ((uint64_t)1<<(irq%64));
   uint irq_idx = irq/64;
 
-  nhw_intctrl_st[inst].irq_lines[irq_idx] &= ~irq_bit;
+  rhw_intctrl_st[inst].irq_lines[irq_idx] &= ~irq_bit;
 }
 
 
 static void irq_raising_from_hw_now(unsigned int inst)
 {
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
   /*
    * We always awake the CPU even if the IRQ was masked,
    * but not if irqs are locked unless this is due to a
@@ -456,7 +456,7 @@ void hw_irq_ctrl_raise_im_from_sw(unsigned int inst, unsigned int irq)
 {
   hw_irq_ctrl_irq_raise_prefix(inst, irq);
 
-  struct intctrl_status *this = &nhw_intctrl_st[inst];
+  struct intctrl_status *this = &rhw_intctrl_st[inst];
 
   if ((this->irqs_locked == false) || (this->wake_even_if_lock)) {
     nsif_cpun_irq_raised_from_sw(inst);
@@ -469,9 +469,9 @@ void hw_irq_ctrl_raise_im_from_sw(unsigned int inst, unsigned int irq)
 static void hw_irq_ctrl_timer_triggered(void)
 {
   Timer_irq_ctrl = TIME_NEVER;
-  for (int i = 0; i < NHW_INTCTRL_TOTAL_INST; i++) {
-    if (nhw_intctrl_st[i].awaking_CPU) {
-      nhw_intctrl_st[i].awaking_CPU = false;
+  for (int i = 0; i < RHW_INTCTRL_TOTAL_INST; i++) {
+    if (rhw_intctrl_st[i].awaking_CPU) {
+      rhw_intctrl_st[i].awaking_CPU = false;
       irq_raising_from_hw_now(i);
     }
   }
@@ -488,9 +488,9 @@ NSI_HW_EVENT(Timer_irq_ctrl, hw_irq_ctrl_timer_triggered, 10 /* Purposely a low 
  */
 const char *hw_irq_ctrl_get_name(unsigned int inst, unsigned int irq)
 {
-  static const char *irqnames[NHW_INTCTRL_TOTAL_INST][NHW_INTCTRL_MAX_INTLINES] = NHW_INT_NAMES;
+  static const char *irqnames[RHW_INTCTRL_TOTAL_INST][RHW_INTCTRL_MAX_INTLINES] = RHW_INT_NAMES;
 
-  if ((inst < NHW_INTCTRL_TOTAL_INST) && (irq < NHW_INTCTRL_MAX_INTLINES)) {
+  if ((inst < RHW_INTCTRL_TOTAL_INST) && (irq < RHW_INTCTRL_MAX_INTLINES)) {
     return irqnames[inst][irq];
   } else {
     return NULL;
@@ -508,7 +508,7 @@ const char *hw_irq_ctrl_get_name(unsigned int inst, unsigned int irq)
  */
 void hw_irq_ctrl_toggle_level_irq_line_if(bool *int_line,
                                           bool new_int_line,
-                                          struct nhw_irq_mapping *irq_map)
+                                          struct rhw_irq_mapping *irq_map)
 {
   if (*int_line == false && new_int_line == true) {
     *int_line = true;

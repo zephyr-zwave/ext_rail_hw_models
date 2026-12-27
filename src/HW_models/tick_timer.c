@@ -13,7 +13,7 @@
 #include "irq_ctrl.h"
 #include "nsi_hw_scheduler.h"
 #include "nsi_hws_models_if.h"
-#include "NHW_config.h"
+#include "RHW_config.h"
 #include "tick_timer.h"
 
 /** When the next interrupt is due. */

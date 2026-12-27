@@ -31,7 +31,7 @@
 #include "bs_pc_SubG_zwave.h"
 #include "irq_ctrl.h"
 #include "nsi_hw_scheduler.h"
-#include "NHW_config.h"
+#include "RHW_config.h"
 #include "RHW_RADIO.h"
 #include "sl_rail_model.h"
 

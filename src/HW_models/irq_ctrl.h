@@ -9,7 +9,7 @@
 #define RAIL_HW_MODELS_IRQ_CTRL_H
 
 #include <stdint.h>
-#include "NHW_common_types.h"
+#include "RHW_common_types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -18,7 +18,7 @@ extern "C" {
 void hw_irq_ctrl_clear_all_irqs(unsigned int inst);
 void hw_irq_ctrl_clear_irq(unsigned int inst, unsigned int irq);
 void hw_irq_ctrl_reeval_level_irq(unsigned int inst, unsigned int irq);
-void nhw_irq_controller_set_irq_mask(unsigned int inst, uint64_t mask);
+void rhw_irq_controller_set_irq_mask(unsigned int inst, uint64_t mask);
 void hw_irq_ctrl_enable_irq(unsigned int inst, unsigned int irq);
 void hw_irq_ctrl_disable_irq(unsigned int inst, unsigned int irq);
 int hw_irq_ctrl_set_wake_even_if_lock(unsigned int inst, int value);
@@ -39,7 +39,7 @@ uint32_t hw_irq_ctrl_change_lock(unsigned int inst, uint32_t new_lock);
 const char *hw_irq_ctrl_get_name(unsigned int inst, unsigned int irq);
 void hw_irq_ctrl_toggle_level_irq_line_if(bool *int_line,
                                           bool new_int_line,
-                                          struct nhw_irq_mapping *irq_map);
+                                          struct rhw_irq_mapping *irq_map);
 
 /*
  * This interrupt will awake the CPU if IRQs are not locked,
