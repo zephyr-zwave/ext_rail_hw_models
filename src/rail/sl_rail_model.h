@@ -21,6 +21,13 @@ extern "C" {
  */
 void sl_rail_model_isr(const void *arg);
 
+/**
+ * @brief For tests: give the next frame whose FCS the radio makes a wrong one.
+ *
+ * No such frame gets past a receiver, so this is the only way to put one on the air.
+ */
+void sl_rail_model_corrupt_fcs(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -155,6 +155,8 @@ static struct {
   uint16_t tx_bytes;
   /** They have been sent already. */
   bool tx_sent;
+  /** The next FCS is to be wrong, see sl_rail_model_corrupt_fcs(). */
+  bool corrupt_fcs;
   /** Repetitions of the next transmission. */
   sl_rail_tx_repeat_config_t repeat;
   /** Length of all frames, or @c SL_RAIL_SET_FIXED_LENGTH_INVALID if they carry it. */
@@ -434,6 +436,11 @@ void rhw_radio_tx_cb(bool last)
   post(SL_RAIL_EVENT_TX_PACKET_SENT, NULL);
 }
 
+void sl_rail_model_corrupt_fcs(void)
+{
+  rail.corrupt_fcs = true;
+}
+
 void rhw_radio_busy_cb(void)
 {
   transition(rail.tx_transitions.error, 0);
@@ -480,6 +487,10 @@ static sl_rail_status_t transmit(uint16_t channel, sl_rail_tx_options_t options,
   memcpy(tx.psdu, rail.config.p_tx_fifo_buffer, rail.tx_bytes);
   if (!(options & SL_RAIL_TX_OPTION_REMOVE_CRC)) {
     tx.psdu_size = pSubG_zw_add_fcs(tx.channel.rate, tx.psdu, tx.psdu_size);
+    if (rail.corrupt_fcs) {
+      tx.psdu[tx.psdu_size - 1] ^= 1;
+      rail.corrupt_fcs = false;
+    }
   }
   tx.preamble_bits = (options & SL_RAIL_TX_OPTION_ALT_PREAMBLE_LEN)
                        ? rail.alt_preamble_bits
