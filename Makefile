@@ -1,5 +1,6 @@
 # Copyright 2018 Oticon A/S
 # Copyright 2023 Nordic Semiconductor ASA
+# Copyright (c) 2026-2027 Yago Fontoura do Rosario <yago.rosario@hotmail.com.br>
 # SPDX-License-Identifier: Apache-2.0
 # Derived from the makefiles of ext_nRF_hw_models
 

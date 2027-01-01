@@ -1,4 +1,5 @@
 #!/bin/bash
+# Copyright (c) 2026-2027 Yago Fontoura do Rosario <yago.rosario@hotmail.com.br>
 # SPDX-License-Identifier: Apache-2.0
 # Test the RAIL models against each other and against bare devices: test/run_tests.sh
 # Run build.sh before, with the same environment. KEEP=<folder> keeps the output of the devices

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019 Oticon A/S
+# Copyright (c) 2026-2027 Yago Fontoura do Rosario <yago.rosario@hotmail.com.br>
 # Derived from that of ext_nRF_hw_models
 
 # CMake file to compile this BabbleSim component as a west module in Zephyr

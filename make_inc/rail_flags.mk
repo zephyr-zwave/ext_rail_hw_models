@@ -1,3 +1,4 @@
+# Copyright (c) 2026-2027 Yago Fontoura do Rosario <yago.rosario@hotmail.com.br>
 # SPDX-License-Identifier: Apache-2.0
 # What both the models and the software need to use the RAIL headers.
 # They are Silicon Labs' own, so they are not part of this repository.
